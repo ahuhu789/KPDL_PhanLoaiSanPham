@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đồ án Khai phá dữ liệu - Phân loại Sản phẩm Tự động</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    <!-- Chart.js for Dynamic Feature Importance chart -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="dark-mode">
+    <!-- Background Glows -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    <div class="bg-glow bg-glow-3"></div>
+
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="app-sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-brain-circuit text-gradient-purple"></i>
+                </div>
+                <h2>KPDL <span>PRO</span></h2>
+            </div>
+            
+            <nav class="sidebar-menu">
+                <a href="#" class="menu-item active" data-target="predictor-tab">
+                    <i class="fa-solid fa-cube"></i>
+                    <span>Phân loại sản phẩm</span>
+                </a>
+                <a href="#" class="menu-item" data-target="analytics-tab" id="analytics-menu-item">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Dashboard Phân tích</span>
+                </a>
+                <a href="#" class="menu-item" data-target="info-tab">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span>Thông tin Đồ án</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <div class="mongo-status {% if model_loaded %}connected{% else %}disconnected{% endif %}">
+                    <div class="status-indicator"></div>
+                    <span>MongoDB: Localhost</span>
+                </div>
+                <div class="model-status">
+                    <i class="fa-solid fa-robot"></i>
+                    <span>Random Forest Model</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="app-main">
+            <!-- Top Header -->
+            <header class="app-header">
+                <div class="header-title">
+                    <h1>Khai phá Đặc trưng và Phân loại Sản phẩm Tự động</h1>
+                    <p>Hệ thống trích xuất đặc trưng văn bản TF-IDF, chuẩn hóa Z-score và phân loại học máy Random Forest.</p>
+                </div>
+                
+                <div class="header-profile">
+                    <span class="user-role"><i class="fa-solid fa-graduation-cap"></i> Sinh viên Thực hiện</span>
+                    <div class="avatar">AD</div>
+                </div>
+            </header>
+
+            <!-- Alert banner if model is not loaded -->
+            {% if not model_loaded %}
+            <div class="alert alert-warning">
+                <div class="alert-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                <div class="alert-content">
+                    <h4>Mô hình chưa được huấn luyện!</h4>
+                    <p>Không tìm thấy file mô hình `random_forest_model.joblib`. Vui lòng khởi chạy toàn bộ pipeline huấn luyện học máy bằng cách chạy script <code>python run.py</code> trong terminal trước khi sử dụng tính năng phân loại trực quan.</p>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Tab Content: Predictor -->
+            <div id="predictor-tab" class="tab-content active animate-fade-in">
+                <div class="grid-layout">
+                    <!-- Column 1: Input Form -->
+                    <section class="glass-card card-form">
+                        <div class="card-header">
+                            <i class="fa-solid fa-keyboard text-gradient-blue"></i>
+                            <h3>Nhập Thông Tin Sản Phẩm</h3>
+                        </div>
+                        <p class="card-desc">Nhập metadata của sản phẩm (ví dụ: Title, Description từ Amazon) để mô hình phân loại tự động vào các ngành hàng chính.</p>
+                        
+                        <form id="predict-form">
+                            <div class="form-group">
+                                <label for="title">Tiêu đề sản phẩm (Title) <span class="required">*</span></label>
+                                <input type="text" id="title" name="title" required placeholder="Ví dụ: PUMA Cali Sport Clean Women's Sneakers White Leather" autocomplete="off">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="description">Mô tả sản phẩm (Description)</label>
+                                <textarea id="description" name="description" placeholder="Mô tả chi tiết về sản phẩm, chất liệu, tính năng..."></textarea>
+                            </div>
+                            
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="product_length">Chiều dài sản phẩm (inch/mm)</label>
+                                    <input type="number" step="any" id="product_length" name="product_length" placeholder="Ví dụ: 393.7">
+                                    <span class="input-hint">Đặc trưng vật lý được chuẩn hóa Z-score</span>
+                                </div>
+                                <div class="form-group">
+                                    <label for="product_type_id">Product Type ID</label>
+                                    <input type="number" id="product_type_id" name="product_type_id" placeholder="Ví dụ: 3302">
+                                    <span class="input-hint">Mã định danh nhóm hàng chi tiết</span>
+                                </div>
+                            </div>
+                            
+                            <div class="form-actions">
+                                <button type="button" class="btn btn-secondary" id="btn-sample">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i> Lấy Mẫu Thử
+                                </button>
+                                <button type="submit" class="btn btn-primary" {% if not model_loaded %}disabled{% endif %}>
+                                    <i class="fa-solid fa-bolt"></i> Phân Loại Ngay
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <!-- Column 2: Predictor Results -->
+                    <div class="col-results">
+                        <!-- Card: Prediction Result -->
+                        <section class="glass-card card-result empty" id="prediction-result-card">
+                            <div class="result-placeholder">
+                                <div class="placeholder-icon">
+                                    <i class="fa-solid fa-wand-magic-sparkles animate-pulse"></i>
+                                </div>
+                                <h3>Sẵn Sàng Phân Loại</h3>
+                                <p>Nhập thông tin sản phẩm và nhấn nút "Phân Loại Ngay" để xem kết quả khai phá đặc trưng và phân lớp thông minh từ mô hình Random Forest.</p>
+                            </div>
+                            
+                            <!-- Prediction Active State -->
+                            <div class="result-active-content hidden">
+                                <div class="result-badge-container">
+                                    <span class="result-badge">KẾT QUẢ DỰ ĐOÁN</span>
+                                </div>
+                                
+                                <div class="predicted-category-container">
+                                    <div class="category-icon" id="result-cat-icon">
+                                        <i class="fa-solid fa-box"></i>
+                                    </div>
+                                    <div>
+                                        <h2 id="result-category-name">Tên Ngành Hàng</h2>
+                                        <p>Độ tin cậy: <span id="result-confidence">95.0%</span></p>
+                                    </div>
+                                </div>
+
+                                <!-- Progress Bar Confidence -->
+                                <div class="progress-bar-container">
+                                    <div class="progress-bar-fill" id="result-progress-fill" style="width: 95%;"></div>
+                                </div>
+
+                                <div class="divider"></div>
+
+                                <h4>Chi tiết Phân Phối Xác Suất (Probabilities)</h4>
+                                <div class="prob-distribution-list" id="prob-list">
+                                    <!-- Dynamic list inserted by JS -->
+                                </div>
+                                
+                                <div class="divider"></div>
+                                
+                                <h4>Từ Khóa Đặc Trưng Sau NLP (Tokens)</h4>
+                                <div class="token-container">
+                                    <div class="token-group">
+                                        <h5>Title Tokens:</h5>
+                                        <div class="tokens-list" id="title-tokens"></div>
+                                    </div>
+                                    <div class="token-group mt-2">
+                                        <h5>Description Tokens:</h5>
+                                        <div class="tokens-list" id="desc-tokens"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Content: Analytics Dashboard -->
+            <div id="analytics-tab" class="tab-content animate-fade-in hidden">
+                <div class="analytics-header">
+                    <h2>Kết Quả Nghiên Cứu và Đánh Giá Hiệu Năng Mô Hình Học Máy</h2>
+                    <p>Các biểu đồ thống kê khoa học và phân tích trích xuất từ dữ liệu thực nghiệm.</p>
+                </div>
+                
+                <div class="grid-layout-equal">
+                    <!-- Card 1: Confusion Matrix -->
+                    <section class="glass-card card-analytics">
+                        <div class="card-header">
+                            <i class="fa-solid fa-table-cells-large text-gradient-blue"></i>
+                            <h3>Ma Trận Nhầm Lẫn (Confusion Matrix)</h3>
+                        </div>
+                        <p class="card-desc">Thể hiện độ chính xác của dự đoán trên tập kiểm thử đối với 4 nhóm ngành hàng lớn.</p>
+                        
+                        <div class="chart-img-container">
+                            <img src="{{ url_for('static', filename='images/confusion_matrix.png') }}" alt="Confusion Matrix" onerror="this.src='https://placehold.co/600x480/1a1a2e/ffffff?text=Ch%C6%B0a+c%C3%B3+bi%E1%BB%83u+%C4%91%E1%BB%93+Confusion+Matrix'; this.className='placeholder-img';">
+                        </div>
+                        <div class="chart-analysis mt-3">
+                            <h5><i class="fa-solid fa-lightbulb text-gradient-purple"></i> Phân tích từ đồ thị:</h5>
+                            <p>Đường chéo chính thể hiện số lượng sản phẩm được phân loại chính xác hoàn toàn. Mô hình Random Forest hoạt động tối ưu nhất trên các nhóm sản phẩm có từ khóa đặc trưng rõ ràng như <b>Books</b> và <b>Mobile Accessories</b> nhờ thuật toán trích xuất TF-IDF mạnh mẽ.</p>
+                        </div>
+                    </section>
+
+                    <!-- Card 2: Feature Importance -->
+                    <section class="glass-card card-analytics">
+                        <div class="card-header">
+                            <i class="fa-solid fa-chart-simple text-gradient-purple"></i>
+                            <h3>Tầm Quan Trọng của Đặc Trưng (Feature Importance)</h3>
+                        </div>
+                        <p class="card-desc">Top 15 từ khóa và thuộc tính số đóng vai trò quan trọng nhất trong việc đưa ra quyết định phân loại của Random Forest.</p>
+                        
+                        <div class="chart-img-container">
+                            <img src="{{ url_for('static', filename='images/feature_importance.png') }}" alt="Feature Importance" onerror="this.src='https://placehold.co/600x480/1a1a2e/ffffff?text=Ch%C6%B0a+c%C3%B3+bi%E1%BB%83u+%C4%91%E1%BB%93+Feature+Importance'; this.className='placeholder-img';">
+                        </div>
+                        <div class="chart-analysis mt-3">
+                            <h5><i class="fa-solid fa-circle-nodes text-gradient-blue"></i> Phân tích đặc trưng:</h5>
+                            <p>Các từ khóa mang tính phân lớp mạnh (như <i>case</i>, <i>book</i>, <i>dress</i>) chiếm tỉ trọng trọng số lớn nhất. Thuộc tính số <b>product_length</b> sau khi chuẩn hóa Z-score là một đặc trưng bổ trợ xuất sắc để phân biệt sản phẩm dạng sách mỏng và các thiết bị đồ gia dụng dài.</p>
+                        </div>
+                    </section>
+                </div>
+                
+                <!-- Dynamic Feature Importance Table from CSV -->
+                <section class="glass-card mt-4 hidden" id="dynamic-chart-card">
+                    <div class="card-header">
+                        <i class="fa-solid fa-chart-bar text-gradient-blue"></i>
+                        <h3>Biểu đồ Động Top Đặc Trưng Của Mô Hình</h3>
+                    </div>
+                    <div class="chart-container" style="position: relative; height:300px; width:100%">
+                        <canvas id="featureChart"></canvas>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Tab Content: Project Info -->
+            <div id="info-tab" class="tab-content animate-fade-in hidden">
+                <section class="glass-card">
+                    <div class="card-header">
+                        <i class="fa-solid fa-circle-info text-gradient-blue"></i>
+                        <h3>Thông Tin Chi Tiết Về Đồ Án</h3>
+                    </div>
+                    
+                    <div class="info-content">
+                        <h2>Khai phá Đặc trưng và Phân loại Sản phẩm Tự động</h2>
+                        <p class="lead">Đồ án tốt nghiệp / Đồ án môn học Khai phá dữ liệu (KPDL)</p>
+                        
+                        <div class="divider"></div>
+                        
+                        <div class="info-grid">
+                            <div class="info-column">
+                                <h4><i class="fa-solid fa-database text-gradient-blue"></i> 1. Bộ dữ liệu sử dụng</h4>
+                                <p>Sử dụng tập dữ liệu <b>Amazon Product Metadata</b> quy mô lớn, dữ liệu được biểu diễn dưới dạng cấu trúc bảng từ file <code>train.csv</code> chứa thông tin thuộc tính chữ và số.</p>
+                                <p>Chúng ta trích xuất và ánh xạ danh mục sản phẩm chi tiết thành 4 nhóm hàng lớn cấp 1 (Root Categories) có chất lượng và phân phối cân bằng nhất bao gồm:</p>
+                                <ul>
+                                    <li><b>Sách & Ấn phẩm (Books)</b></li>
+                                    <li><b>Thời trang & Quần áo (Fashion)</b></li>
+                                    <li><b>Phụ kiện Điện thoại (Mobile Accessories)</b></li>
+                                    <li><b>Nhà cửa & Đời sống (Home Decor)</b></li>
+                                </ul>
+                            </div>
+                            
+                            <div class="info-column">
+                                <h4><i class="fa-solid fa-microchip text-gradient-purple"></i> 2. Các phương pháp và công nghệ</h4>
+                                <p>Hệ thống áp dụng các kỹ thuật tiên tiến nhất để khai phá đặc trưng:</p>
+                                <ul>
+                                    <li><b>Tiền xử lý văn bản (NLP)</b>: Sử dụng thư viện <code>NLTK</code> để lọc tag HTML, ký tự đặc biệt, chuẩn hóa chữ thường, lọc stop-words và Lemmatization bằng WordNet.</li>
+                                    <li><b>Lọc ngoại lai số</b>: Áp dụng thống kê mô tả <b>Z-score</b> trên trường <i>product_length</i> để khử dữ liệu rác vật lý bên ngoài khoảng an toàn ($|Z| > 3$).</li>
+                                    <li><b>Khai phá đặc trưng</b>: Sử dụng trọng số <b>TF-IDF</b> với N-gram để biến đổi văn bản thành vector, kết hợp với đặc trưng số đã chuẩn hóa.</li>
+                                    <li><b>Thuật toán phân loại</b>: Huấn luyện mô hình <b>Random Forest Classifier</b> đa luồng, hỗ trợ tính năng tự động cân bằng nhãn (balanced weights) hạn chế quá khớp.</li>
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <div class="divider"></div>
+                        
+                        <div class="technology-pills">
+                            <span class="pill"><i class="fa-brands fa-python"></i> Python</span>
+                            <span class="pill"><i class="fa-solid fa-leaf"></i> MongoDB</span>
+                            <span class="pill"><i class="fa-solid fa-gears"></i> PyMongo</span>
+                            <span class="pill"><i class="fa-solid fa-table"></i> Pandas</span>
+                            <span class="pill"><i class="fa-solid fa-chart-column"></i> Scikit-Learn</span>
+                            <span class="pill"><i class="fa-solid fa-language"></i> NLTK</span>
+                            <span class="pill"><i class="fa-solid fa-server"></i> Flask (API)</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Custom Script JavaScript -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

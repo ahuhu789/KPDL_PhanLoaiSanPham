@@ -1,0 +1,9 @@
+pymongo
+pandas
+numpy
+scikit-learn
+nltk
+flask
+joblib
+matplotlib
+seaborn

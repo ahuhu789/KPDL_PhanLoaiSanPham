@@ -1,0 +1,31 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Cử dữ liệu lớn
+train.csv
+
+# Các thư mục sinh tự động/tạm thời
+unpacked/
+scratch/
+.venv/
+venv/
+ENV/
+env/
+.env
+.env.local
+
+# IDEs và Editors
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+
+# Hệ thống
+.DS_Store
+Thumbs.db
